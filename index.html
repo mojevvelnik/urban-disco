@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="uk">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Менеджер завдань на день</title>
+    <style>
+  /* 🌞 Світла тема — стандартна */
+  body {
+    background-color: #f5f5f5;
+    color: #b8a4a4;
+    transition: background-color 0.3s, color 0.3s;
+  }
+
+  /* 🌚 Темна тема */
+  body.dark {
+    background-color: #1e1e1e;
+    color: #f5f5f5;
+  }
+
+  /* Приклади, щоб панелі теж змінювали колір */
+  .panel, .add, .tasks, header, aside {
+    transition: background-color 0.3s, color 0.3s;
+  }
+
+  body.dark .panel,
+  body.dark .add,
+  body.dark header,
+  body.dark aside {
+    background-color: rgba(255,255,255,0.05);
+  }
+
+  body.dark input, body.dark select, body.dark button {
+    background-color: #333;
+    color: white;
+    border: 1px solid #555;
+  }
+
+  button {
+    cursor: pointer;
+  }
+</style>
+<script>
+  // Перемикач теми
+  function toggleTheme() {
+    document.body.classList.toggle('dark');
+
+    // ✅ Зберігаємо вибір у localStorage
+    if (document.body.classList.contains('dark')) {
+      localStorage.setItem('theme', 'dark');
+    } else {
+      localStorage.setItem('theme', 'light');
+    }
+  }
+
+  // 🔄 Автоматично застосовуємо тему при завантаженні
+  window.addEventListener('DOMContentLoaded', () => {
+    const savedTheme = localStorage.getItem('theme');
+    if (savedTheme === 'dark') {
+      document.body.classList.add('dark');
+    }
+  });
+</script>
+
+
+    </style>
+</head>
+<body>
+    <link rel="stylesheet" href="style.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="script.js"></script>
+      <script>
+    alert("Ласкаво просимо на мій сайт!");
+  </script>
+
+<div class="wrap">
+    <header>
+        <div>
+            <h1>Менеджер завдань на день</h1>
+            <p>Додавай, плануй, позначай як виконане — все зберігається у браузері.</p>
+        </div>
+    </header>
+
+    <section class="panel">
+        <div>
+            <div class="add">
+                <div class="row">
+                    <input id="taskText" type="text" placeholder="Що зробити сьогодні? (натисни Enter, щоб додати)" />
+                    <select id="priority">
+                        <option value="low">Низький</option>
+                        <option value="medium" selected>Середній</option>
+                        <option value="high">Високий</option>
+                    </select>
+                    <button id="addBtn">Додати</button>
+                </div>
+                <div class="row">
+                    <input id="dueDate" type="date" />
+                    <input id="dueTime" type="time" />
+                    <button class="secondary" id="clearAll">Очистити все</button>
+                </div>
+                <button id="themeToggle" onclick="toggleTheme()">🌙 Змінити тему ☀️</button>
+                <div class="filters">
+                    <button data-filter="all" class="active">Усі</button>
+                    <button data-filter="today">Сьогодні</button>
+                    <button data-filter="pending">Невиконані</button>
+                    <button data-filter="done">Виконані</button>
+                    <button data-filter="priority">За пріоритетом</button>
+                </div>
+
+                <div style="display:flex;gap:8px;margin-top:8px">
+                    <button id="sortTime" class="secondary">Сортувати за часом</button>
+                    <button id="sortPriority" class="secondary">Сортувати за пріоритетом</button>
+                </div>
+            </div>
+
+            <div class="tasks" id="tasks"></div>
+            <div id="empty" class="empty" style="display:none">Поки що немає завдань — додай перше!</div>
+        </div>
+
+        <aside class="controls">
+            <div style="padding:12px;background:rgba(255,255,255,0.05);border-radius:12px">
+                <h3 style="margin:0 0 8px 0">Коротка інструкція</h3>
+                <ul class="muted" style="padding-left:18px;margin:0">
+                    <li>Enter або кнопка «Додати» — створити завдання</li>
+                    <li>Клік по квадрату — позначити виконаним</li>
+                    <li>Редагування — натиснути ✎, зберегти Enter</li>
+                    <li>Завдання зберігаються у LocalStorage</li>
+                </ul>
+            </div>
+
+            <div style="padding:12px;background:rgba(255,255,255,0.05);border-radius:12px">
+                <h4 style="margin:0 0 6px 0">Статистика</h4>
+                <p class="muted" id="stats">—</p>
+            </div>
+
+            <div style="padding:12px;background:rgba(255,255,255,0.05);border-radius:12px;text-align:center">
+                <small class="muted">Зроблено для швидкого планування дня.</small>
+            </div>
+        </aside>
+    </section>
+</div>
+
+<script>
+    const $ = (sel) => document.querySelector(sel);
+    const qs = (sel) => document.querySelectorAll(sel);
+
+    const taskText = $('#taskText');
+    const addBtn = $('#addBtn');
+    const tasksEl = $('#tasks');
+    const emptyEl = $('#empty');
+    const dueDate = $('#dueDate');
+    const dueTime = $('#dueTime');
+    const prioritySel = $('#priority');
+    const filters = [...qs('.filters button')];
+    const stats = $('#stats');
+
+    let tasks = [];
+    let filter = 'all';
+
+    function todayISO(){
+        const d = new Date();
+        return d.toISOString().slice(0,10);
+    }
+    dueDate.value = todayISO();
+
+    load();
+    render();
+
+    addBtn.addEventListener('click', addTaskFromInput);
+    taskText.addEventListener('keydown', (e)=>{ if(e.key==='Enter') addTaskFromInput(); });
+    document.getElementById('clearAll').addEventListener('click', ()=>{ if(confirm('Видалити всі завдання?')){tasks=[]; save(); render();}});
+
+    filters.forEach(btn=>btn.addEventListener('click', ()=>{filters.forEach(b=>b.classList.remove('active'));btn.classList.add('active'); filter = btn.dataset.filter; render();}));
+    $('#sortTime').addEventListener('click', ()=>{ tasks.sort((a,b)=> (a.due||'').localeCompare(b.due||'') || a.created - b.created); save(); render();});
+    $('#sortPriority').addEventListener('click', ()=>{ const map={high:0,medium:1,low:2}; tasks.sort((a,b)=> map[a.priority]-map[b.priority]); save(); render();});
+
+    function addTaskFromInput(){
+        const text = taskText.value.trim();
+        if(!text) return taskText.focus();
+        const item = {
+            id: Date.now()+Math.random().toString(36).slice(2,7),
+            text,
+            priority: prioritySel.value,
+            done:false,
+            created: Date.now(),
+            due: dueDate.value ? (dueDate.value + (dueTime.value ? 'T'+dueTime.value : '')) : null
+        };
+        tasks.unshift(item);
+        taskText.value='';
+        save(); render();
+    }
+
+    function save(){ localStorage.setItem('day.tasks', JSON.stringify(tasks)); updateStats(); }
+    function load(){ try{ tasks = JSON.parse(localStorage.getItem('day.tasks')) || []; }catch(e){tasks=[];} updateStats(); }
+
+    function updateStats(){
+        const total = tasks.length;
+        const done = tasks.filter(t=>t.done).length;
+        const today = tasks.filter(t=> t.due && t.due.startsWith(todayISO())).length;
+        stats.textContent = `Усього: ${total} · Виконано: ${done} · На сьогодні: ${today}`;
+    }
+
+    function render(){
+        tasksEl.innerHTML='';
+        const visible = tasks.filter(t=>{
+            if(filter==='all') return true;
+            if(filter==='today') return t.due && t.due.startsWith(todayISO());
+            if(filter==='pending') return !t.done;
+            if(filter==='done') return t.done;
+            if(filter==='priority') return true;
+            return true;
+        });
+
+        if(visible.length===0){ emptyEl.style.display='block'; } else { emptyEl.style.display='none'; }
+
+        visible.forEach(task=>{
+            const el = document.createElement('div'); el.className='task';
+
+            const left = document.createElement('div'); left.className='left';
+            const cb = document.createElement('div'); cb.className='checkbox'+(task.done? ' done':''); cb.title='Позначити виконаним';
+            cb.innerHTML = task.done ? '&#10003;' : '';
+            cb.addEventListener('click', ()=>{ task.done = !task.done; save(); render(); });
+
+            const content = document.createElement('div'); content.style.flex='1';
+            const title = document.createElement('div'); title.className='title'; title.textContent = task.text;
+            if(task.done) title.style.textDecoration='line-through';
+
+            const meta = document.createElement('div'); meta.className='meta';
+            const p = document.createElement('span'); p.className='badge muted'; p.textContent = (task.priority==='high'?'Високий':task.priority==='medium'?'Середній':'Низький');
+            meta.appendChild(p);
+            if(task.due){ const d = new Date(task.due); const pretty = d.toLocaleString('uk-UA'); const span = document.createElement('span'); span.className='muted'; span.style.marginLeft='8px'; span.textContent = 'До: '+pretty; meta.appendChild(span);}
+
+            content.appendChild(title); content.appendChild(meta);
+            left.appendChild(cb); left.appendChild(content);
+
+            const actions = document.createElement('div'); actions.className='actions';
+            const editBtn = document.createElement('button'); editBtn.className='icon-btn'; editBtn.title='Редагувати'; editBtn.innerHTML='✎';
+            editBtn.addEventListener('click', ()=> startEdit(task.id, title, meta));
+
+            const up = document.createElement('button'); up.className='icon-btn'; up.title='Вгору'; up.innerHTML='↑';
+            up.addEventListener('click', ()=>{ move(task.id,-1); });
+            const down = document.createElement('button'); down.className='icon-btn'; down.title='Вниз'; down.innerHTML='↓';
+            down.addEventListener('click', ()=>{ move(task.id,1); });
+
+            const del = document.createElement('button'); del.className='icon-btn'; del.title='Видалити'; del.innerHTML='🗑';
+            del.addEventListener('click', ()=>{ if(confirm('Видалити завдання?')){ tasks = tasks.filter(t=>t.id!==task.id); save(); render(); }});
+
+            actions.appendChild(editBtn); actions.appendChild(up); actions.appendChild(down); actions.appendChild(del);
+
+            el.appendChild(left); el.appendChild(actions);
+            tasksEl.appendChild(el);
+        });
+
+        updateStats();
+    }
+
+    function startEdit(id, titleEl, metaEl){
+        const t = tasks.find(x=>x.id===id);
+        if(!t) return;
+        const input = document.createElement('input'); input.type='text'; input.value = t.text; input.style.width='100%'; input.style.padding='8px'; input.style.borderRadius='8px';
+        titleEl.replaceWith(input);
+        input.focus();
+        input.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ finishEdit(); } });
+        input.addEventListener('blur', finishEdit);
+
+        function finishEdit(){ t.text = input.value.trim() || t.text; save(); render(); }
+    }
+
+    function move(id, dir){
+        const idx = tasks.findIndex(t=>t.id===id); if(idx===-1) return;
+        const newIdx = idx+dir; if(newIdx<0 || newIdx>=tasks.length) return;
+        const [item] = tasks.splice(idx,1); tasks.splice(newIdx,0,item); save(); render();
+    }
+
+    window.addEventListener('storage', ()=>{ load(); render(); });
+    
+
+</script>
+</body>
+</html>
